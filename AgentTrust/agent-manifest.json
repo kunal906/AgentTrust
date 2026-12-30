@@ -1,0 +1,133 @@
+{
+  "protocol_name": "nsdeploy",
+  "brand": "AgentTrust — Open Agentic Web Inspector",
+  "version": "1.0.0",
+  "license": "Apache-2.0",
+  "homepage": "https://worldwideagenticweb.org",
+  "repository": "https://github.com/cognizant-ai-labs/agentic-web",
+  "contact": "https://github.com/cognizant-ai-labs/agentic-web/discussions",
+  "description": "Zero-backend, browser-executed conformance inspector, security validator, and provenance registry for Open Agentic Web sites.",
+  "limitations": "Inspects only publicly reachable static artifacts. Targets that omit CORS headers cannot be read by the browser and are reported as failed interoperability checks. No remote code from audited sites is ever executed.",
+  "networks": [
+    {
+      "name": "agenttrust_auditor",
+      "front_man": "agenttrust_auditor_agent",
+      "hocon": "./agenttrust_auditor.network.json",
+      "hocon_source": "./agenttrust_auditor.hocon",
+      "description": "Audits any public Open Agentic Web URL against MVP Profile 0.3 and produces a trust score, execution trace, embeddable badge, and SHA-256 receipt.",
+      "tags": ["inspector", "validator", "trust-registry", "byok", "security"],
+      "sample_queries": [
+        "Audit https://example.org/ for MVP 0.3 conformance",
+        "Check CORS and tool permissions of this agentic site",
+        "Generate a trust badge for the last audited site"
+      ],
+      "limitations": "Never accepts, stores, or forwards a caller's LLM credential to audited peers. Static analysis only; does not execute publisher-supplied code."
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "byok_router": "https://api.otari.ai/api/v1",
+    "default_model": "alibaba/qwen3.8-flash",
+    "publisher_funded": false,
+    "byok": true,
+    "allow_peer_key_forward": false,
+    "supported_providers": [
+      { "id": "otari", "label": "Mozilla Otari", "base_url": "https://api.otari.ai/api/v1", "model": "alibaba/qwen3.8-flash" },
+      { "id": "openai", "label": "OpenAI", "base_url": "https://api.openai.com/v1", "model": "gpt-4o-mini" },
+      { "id": "anthropic", "label": "Anthropic (compatible gateway)", "base_url": "https://api.anthropic.com/v1", "model": "claude-3-5-haiku-latest" },
+      { "id": "gemini", "label": "Google Gemini (OpenAI-compatible)", "base_url": "https://generativelanguage.googleapis.com/v1beta/openai", "model": "gemini-2.5-flash" }
+    ],
+    "note": "With BYOK active, the credential is attached only to requests sent to the user-selected router (MVP 0.3 §4). Peer sites never receive it."
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "open",
+    "consent_required": true,
+    "key_isolation": "strict",
+    "credentials": "omit",
+    "private_context": "deny-by-default",
+    "deny_origins": [],
+    "note": "Audits any HTTPS origin in the visitor's browser after explicit user action. Public artifacts are fetched with credentials: omit; the visitor's BYOK credential is never sent to peer sites, URLs, prompts, or traces."
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "credentials": "omit",
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "runtime": "./runtime/runtime.js",
+    "agentTools": [
+      {
+        "name": "inspect_manifest",
+        "effect": "read",
+        "description": "Read a target site's agent-manifest.json and resolved network definition using browser Fetch/CORS, then return parsed metadata and SHA-256 artifact hashes. Never sends the caller's credential.",
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["url"],
+          "properties": {
+            "url": { "type": "string", "format": "uri", "description": "Public HTTPS URL of the agentic site to inspect." }
+          }
+        }
+      },
+      {
+        "name": "verify_cors_and_csp",
+        "effect": "read",
+        "description": "Verify whether a target origin permits browser cross-origin reads (Access-Control-Allow-Origin) and inspect published Content-Security-Policy directives.",
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["url"],
+          "properties": {
+            "url": { "type": "string", "format": "uri", "description": "URL whose CORS and CSP posture should be checked." }
+          }
+        }
+      },
+      {
+        "name": "audit_peer_policies",
+        "effect": "read",
+        "description": "Evaluate peer_policy, allowed_peers, external network references, action effects, and credential-isolation invariants of an inspected site.",
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "url": { "type": "string", "format": "uri", "description": "Optional target URL; defaults to the most recently inspected site." }
+          }
+        }
+      },
+      {
+        "name": "generate_trust_badge",
+        "effect": "write",
+        "description": "Render a copy-paste HTML/SVG trust badge and a canonical SHA-256 JSON audit receipt for the current scorecard. Writes only to the visitor's local browser session.",
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "format": { "type": "string", "enum": ["html", "svg", "text"], "description": "Badge output format; defaults to html." }
+          }
+        }
+      }
+    ]
+  },
+  "coded_tools": [],
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "agenttrust_auditor",
+        "front_man": "agenttrust_auditor_agent",
+        "aliases": ["agenttrust_auditor", "agenttrust_auditor_agent"],
+        "url": "agenttrust_auditor"
+      }
+    ],
+    "imports": [],
+    "link_updates": { "mode": "browser-local" }
+  },
+  "theme": { "primary": "#38e0c0" }
+}

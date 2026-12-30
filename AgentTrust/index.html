@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="referrer" content="no-referrer">
+  <!--
+    MVP Profile 0.3 §4 threat boundary: minimize third-party scripts and send a
+    strict CSP. connect-src permits HTTPS routers so BYOK works from a static
+    host; no remote script is ever loaded or executed by this page.
+  -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; require-trusted-types-for 'script'">
+  <meta name="description" content="AgentTrust: 100% client-side inspector, spec validator, and trust registry for the Open Agentic Web (MVP Profile 0.3).">
+  <title>AgentTrust — Open Agentic Web Trust Inspector</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="32" height="32" fill="none">
+            <path d="M16 2.5 28 8v8.2c0 7.1-4.9 12.1-12 14.3C8.9 28.3 4 23.3 4 16.2V8L16 2.5Z" stroke="currentColor" stroke-width="2"/>
+            <path d="m10.5 16.4 3.7 3.7 7.5-8" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+        <div>
+          <div class="brand-name">AgentTrust</div>
+          <div class="brand-tagline">Open Agentic Web Inspector &amp; Trust Registry</div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span class="pill pill-accent">MVP Profile 0.3</span>
+        <span class="pill">100% Client-Side</span>
+        <span class="pill">Zero Backend</span>
+        <button id="btn-settings" class="btn btn-ghost" type="button" aria-haspopup="dialog" aria-controls="settings-drawer">BYOK / LLM Config</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <h1 id="hero-title">Inspect the agentic web.<br><span class="gradient-text">Verify before you delegate.</span></h1>
+        <p>Paste any public Open Agentic Web URL. AgentTrust reads its manifest and network graph directly in your browser tab, scores MVP 0.3 conformance and credential isolation, and issues a SHA-256 provenance receipt — without proxies, servers, or key forwarding.</p>
+      </div>
+
+      <form id="audit-form" class="audit-bar" autocomplete="off">
+        <div class="input-wrap">
+          <label class="sr-only" for="url-input">Public agentic website URL</label>
+          <span class="input-prefix" aria-hidden="true">https://</span>
+          <input id="url-input" name="url" type="url" inputmode="url" spellcheck="false" placeholder="agentic-site.example/" aria-describedby="url-hint">
+        </div>
+        <button id="btn-audit" class="btn btn-primary" type="submit">Run Audit</button>
+        <button id="btn-reference" class="btn btn-secondary" type="button">Audit Reference Site</button>
+        <button id="btn-self" class="btn btn-ghost" type="button" title="Audit this site's own manifest">Audit AgentTrust</button>
+        <p id="url-hint" class="url-hint">Public HTTPS origins and loopback dev servers. Fetched with <code>credentials: omit</code>; no CORS bypass.</p>
+      </form>
+
+      <div id="consent-banner" class="consent-banner" hidden role="region" aria-label="Third-party consent">
+        <div class="consent-text">
+          <strong>Third-party origin contact</strong>
+          <span id="consent-detail"></span>
+        </div>
+        <div class="consent-actions">
+          <button id="btn-consent-allow" class="btn btn-primary btn-sm" type="button">Allow</button>
+          <button id="btn-consent-decline" class="btn btn-ghost btn-sm" type="button">Decline</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="dashboard">
+      <section class="panel trace-panel" aria-labelledby="trace-heading">
+        <div class="panel-head">
+          <div>
+            <h2 id="trace-heading">Live Execution Trace</h2>
+            <p class="panel-sub">Browser runtime tool calls · grounded, observable, secret-scrubbed</p>
+          </div>
+          <div class="panel-head-actions">
+            <span id="trace-mode" class="pill pill-dim">idle</span>
+            <span id="trace-count" class="pill pill-dim">0 steps</span>
+          </div>
+        </div>
+        <div id="trace-list" class="trace-list" role="log" aria-live="polite" aria-label="Execution trace events">
+          <div class="trace-empty">
+            <span class="trace-empty-icon" aria-hidden="true">›_</span>
+            <p>Ready. Run an audit to watch browser-side artifact discovery, CORS checks, HOCON/JSON parsing, permission auditing, and SHA-256 receipt generation.</p>
+          </div>
+        </div>
+        <div class="panel-foot">
+          <button id="btn-copy-trace" class="btn btn-ghost btn-sm" type="button">Copy Trace JSON</button>
+          <button id="btn-clear-trace" class="btn btn-ghost btn-sm" type="button">Clear</button>
+        </div>
+      </section>
+
+      <div class="right-column">
+        <section class="panel score-panel" aria-labelledby="score-heading">
+          <div class="panel-head">
+            <div>
+              <h2 id="score-heading">Trust &amp; Provenance Scorecard</h2>
+              <p class="panel-sub">Deterministic 0–100 rubric · four verification axes</p>
+            </div>
+          </div>
+
+          <div class="score-hero">
+            <div id="score-gauge" class="score-gauge" data-tier="idle" role="img" aria-label="Audit score 0 of 100">
+              <svg class="gauge-svg" viewBox="0 0 118 118" width="118" height="118" aria-hidden="true">
+                <circle class="gauge-track" cx="59" cy="59" r="51"></circle>
+                <circle id="gauge-arc" class="gauge-arc" cx="59" cy="59" r="51" stroke-dasharray="320.44" stroke-dashoffset="320.44"></circle>
+              </svg>
+              <div class="score-gauge-inner"><span id="score-number">—</span><small>/100</small></div>
+            </div>
+            <div class="score-summary">
+              <div id="score-verdict" class="score-verdict">Awaiting audit</div>
+              <div id="score-target" class="score-target">No target inspected yet</div>
+              <div id="score-cors" class="score-cors"></div>
+              <div id="score-digest" class="score-digest"></div>
+            </div>
+          </div>
+
+          <div id="category-bars" class="category-bars"></div>
+
+          <details id="checks-details" class="checks-details">
+            <summary>Detailed checks &amp; findings <span id="checks-count"></span></summary>
+            <div id="checks-list" class="checks-list"></div>
+          </details>
+        </section>
+
+        <section class="panel badge-panel" aria-labelledby="badge-heading">
+          <div class="panel-head">
+            <div>
+              <h2 id="badge-heading">Embeddable Trust Badge</h2>
+              <p class="panel-sub">Copy-paste HTML/SVG snippet + downloadable SHA-256 JSON receipt</p>
+            </div>
+          </div>
+          <div id="badge-preview" class="badge-preview"><span class="muted">Run an audit to generate a badge</span></div>
+          <label class="field-label" for="badge-code">Badge snippet</label>
+          <textarea id="badge-code" class="code-area" rows="3" readonly spellcheck="false">Run an audit to generate an embeddable trust badge.</textarea>
+          <div class="badge-controls">
+            <label class="field-label inline" for="badge-format">Format</label>
+            <select id="badge-format" class="select-sm">
+              <option value="html">HTML + SVG</option>
+              <option value="text">Plain anchor</option>
+              <option value="svg">Raw SVG</option>
+            </select>
+            <button id="btn-copy-badge" class="btn btn-primary btn-sm" type="button">Copy Snippet</button>
+            <button id="btn-download-receipt" class="btn btn-secondary btn-sm" type="button">Download Receipt</button>
+          </div>
+          <p class="hint">Receipt hash is computed locally with Web Crypto <code>crypto.subtle.digest</code>. Never contains your BYOK key.</p>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <!-- BYOK / LLM Config Drawer (MVP Profile 0.3 §4) -->
+  <aside id="settings-drawer" class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" hidden>
+    <div id="drawer-backdrop" class="drawer-backdrop"></div>
+    <div class="drawer-panel">
+      <div class="drawer-head">
+        <div>
+          <h2 id="drawer-title">BYOK / LLM Router</h2>
+          <p class="panel-sub">Optional inference · user-owned credentials · router-only disclosure</p>
+        </div>
+        <button id="btn-close-settings" class="btn btn-ghost btn-sm" type="button" aria-label="Close settings">✕</button>
+      </div>
+
+      <div class="security-note">
+        <strong>Credential isolation</strong>
+        <p>Your key is held only on this origin (browser session memory or <code>localStorage</code> if you choose) and is attached solely to requests to the router below. AgentTrust scrubs keys from prompts, peer fetches, execution traces, and receipts. Audited sites never receive it.</p>
+      </div>
+
+      <form id="llm-form" class="drawer-form" autocomplete="off">
+        <label class="field-label" for="llm-provider">Provider preset</label>
+        <select id="llm-provider">
+          <option value="otari">Mozilla Otari (OpenAI-compatible)</option>
+          <option value="openai">OpenAI</option>
+          <option value="anthropic">Anthropic (native Messages API)</option>
+          <option value="gemini">Google Gemini (OpenAI-compatible)</option>
+          <option value="custom">Custom OpenAI-compatible endpoint</option>
+        </select>
+
+        <label class="field-label" for="llm-url">Router base URL</label>
+        <input id="llm-url" type="url" spellcheck="false" placeholder="https://api.otari.ai/api/v1">
+
+        <label class="field-label" for="llm-model">Model</label>
+        <input id="llm-model" type="text" spellcheck="false" placeholder="alibaba/qwen3.8-flash">
+
+        <label class="field-label" for="llm-key">API key</label>
+        <input id="llm-key" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your key (never leaves for a peer)">
+
+        <label class="field-label" for="llm-storage">Storage</label>
+        <select id="llm-storage">
+          <option value="session">Session memory only (recommended — cleared on reload)</option>
+          <option value="local">localStorage on this origin (persists until cleared)</option>
+        </select>
+
+        <div class="drawer-actions">
+          <button class="btn btn-primary" type="submit">Save &amp; Activate</button>
+          <button id="btn-clear-keys" class="btn btn-danger" type="button">Clear Keys</button>
+        </div>
+        <p id="llm-status" class="llm-status" role="status"></p>
+      </form>
+      <p class="drawer-footnote">Audits work fully without a key using the deterministic local planner. Adding a key enables model-driven tool selection through your chosen router.</p>
+    </div>
+  </aside>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <footer class="footer">
+    <div>
+      <strong>AgentTrust</strong> · Apache-2.0 · zero backend, zero telemetry, zero key forwarding
+    </div>
+    <nav aria-label="Specification links">
+      <a href="https://github.com/cognizant-ai-labs/agentic-web/blob/main/docs/worldwide_agentic_web_mvp_spec.md" target="_blank" rel="noopener noreferrer">MVP Profile 0.3 Spec</a>
+      <a href="https://worldwideagenticweb.org" target="_blank" rel="noopener noreferrer">Worldwide Agentic Web</a>
+      <a href="./agent-manifest.json" target="_blank" rel="noopener noreferrer">agent-manifest.json</a>
+    </nav>
+  </footer>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
